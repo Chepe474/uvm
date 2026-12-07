@@ -85,16 +85,21 @@ def encode_instruction(instr):
     size = SIZES[mnemonic]
 
     if mnemonic == "LOAD_CONST":
-        value = f["A"] | (f["B"] << 6) | (f["C"] << 30)
+        a = f["A"] & 0x3F
+        b = f["B"] & 0xFFFFFF
+        c = f["C"] & 0xFFFF
+        value = a | (b << 6) | (c << 30)
     elif mnemonic == "READ_MEM":
-        value = (
-            f["A"]
-            | (f["B"] << 6)
-            | (f["C"] << 15)
-            | (f["D"] << 39)
-        )
+        a = f["A"] & 0x3F
+        b = f["B"] & 0x1FF
+        c = f["C"] & 0xFFFFFF
+        d = f["D"] & 0xFFFFFF
+        value = a | (b << 6) | (c << 15) | (d << 39)
     elif mnemonic in ("WRITE_MEM", "SGN"):
-        value = f["A"] | (f["B"] << 6) | (f["C"] << 30)
+        a = f["A"] & 0x3F
+        b = f["B"] & 0xFFFFFF
+        c = f["C"] & 0xFFFFFF
+        value = a | (b << 6) | (c << 30)
     else:
         raise ValueError(f"Неизвестная команда для кодирования: {mnemonic}")
 

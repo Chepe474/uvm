@@ -42,6 +42,8 @@ def decode_instruction(data, offset):
         a = value & 0x3F
         b = (value >> 6) & 0xFFFFFF
         c = (value >> 30) & 0xFFFF
+        if c >= 0x8000:
+            c -= 0x10000
         fields = {"A": a, "B": b, "C": c}
     elif opcode == 14:
         a = value & 0x3F
