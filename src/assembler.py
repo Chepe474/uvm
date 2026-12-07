@@ -24,6 +24,13 @@ FIELD_NAMES = {
     "SGN": ["A", "B", "C"],
 }
 
+SIZES = {
+    "LOAD_CONST": 6,
+    "READ_MEM": 8,
+    "WRITE_MEM": 7,
+    "SGN": 7,
+}
+
 def parse_line(line, line_no):
     line = line.strip()
     if not line or line.startswith("#") or line.startswith(";"):
@@ -73,20 +80,48 @@ def assemble(source_path):
                 program.append(instr)
     return program
 
+def encode_instruction(instr):
+    mnemonic = instr["mnemonic"]
+    f = instr["fields"]
+    size = SIZES[mnemonic]
+
+    if mnemonic == "LOAD_CONST":
+        value = f["A"] | (f["B"] << 6) | (f["C"] << 30)
+    elif mnemonic == "READ_MEM":
+        value = (
+            f["A"]
+            | (f["B"] << 6)
+            | (f["C"] << 15)
+            | (f["D"] << 39)
+        )
+    elif mnemonic in ("WRITE_MEM", "SGN"):
+        value = f["A"] | (f["B"] << 6) | (f["C"] << 30)
+    else:
+        raise ValueError(f"Неизвестная команда для кодирования: {mnemonic}")
+
+    return value.to_bytes(size, byteorder="little")
+
+def encode_program(program):
+    result = bytearray()
+    for instr in program:
+        result.extend(encode_instruction(instr))
+    return bytes(result)
+
 def print_ir(program):
     for instr in program:
         fields = instr["fields"]
         parts = [f"{k}={v}" for k, v in fields.items()]
         print(f"{instr['mnemonic']}: {', '.join(parts)}")
 
+def print_bytes(data):
+    hex_parts = [f"0x{b:02X}" for b in data]
+    print(", ".join(hex_parts))
+
 def main():
     parser = argparse.ArgumentParser(
         description="Ассемблер УВМ (Вариант 27)"
     )
-    parser.add_argument(
-        "source",
-        help="Путь к исходному файлу (.asm)",
-    )
+    parser.add_argument("source", help="Путь к исходному файлу (.asm)")
     parser.add_argument(
         "output",
         nargs="?",
@@ -96,7 +131,7 @@ def main():
     parser.add_argument(
         "--test",
         action="store_true",
-        help="Режим тестирования: вывести промежуточное представление",
+        help="Режим тестирования",
     )
     args = parser.parse_args()
 
@@ -106,14 +141,26 @@ def main():
         print(f"Ошибка: {e}", file=sys.stderr)
         return 1
 
+    binary = encode_program(program)
+
+    with open(args.output, "wb") as f:
+        f.write(binary)
+
+    print(f"Ассемблировано команд: {len(program)}")
+    print(f"Записано байт: {len(binary)} -> {args.output}")
+
     if args.test:
-        print("=== Промежуточное представление ===")
+        print("\n=== Промежуточное представление ===")
         print_ir(program)
-        print("====================================")
-        print(f"Команд: {len(program)}")
-    else:
-        print(f"Ассемблировано команд: {len(program)}")
-        print("(Двоичный вывод будет реализован на этапе 2)")
+        print("\n=== Машинный код (байты) ===")
+        offset = 0
+        for instr in program:
+            size = SIZES[instr["mnemonic"]]
+            chunk = binary[offset:offset + size]
+            print(f"{instr['mnemonic']}: ", end="")
+            print_bytes(chunk)
+            offset += size
+        print("================================")
 
     return 0
 
